@@ -1,4 +1,4 @@
-// The Night Post Office, ten-chapter atlas edition — hand-in program
+// The Night Post Office, eighteen-chapter deep-atlas edition — hand-in program
 // (Node 22, standard library only).
 // Copies game/ and screenshots/ beside this file into the output directory and
 // writes dossier.json there with the kit's vendored buildDossier, exactly as the

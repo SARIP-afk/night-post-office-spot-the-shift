@@ -125,3 +125,66 @@ kbd{background:#efe0bd;border:1px solid #c9ae76;border-bottom-width:2.5px;border
   .brand h1{font-size:25px} #counter{font-size:20px}
   #chapters{justify-content:flex-start}
 }
+
+/* Deep-atlas edition: eighteen chapter chips, five modes and the shift
+   ledger strip under the pictures, sized so the whole game fits 1280x800. */
+#app{max-width:1110px}
+body{padding:6px 12px 7px}
+.brand h1{font-size:24px}
+.brand p{font-size:12.5px}
+.brand-mark{width:38px;height:38px;font-size:21px}
+#chapters{max-width:730px;gap:5px}
+.chapter-btn{padding:3px 8px;font-size:12px}
+.chapter-btn .prog{opacity:.75;font-size:11px}
+.chapter-btn.active .prog{opacity:.9}
+#hud{margin-top:6px;padding:5px 14px 7px}
+#counter{font-size:20px}
+.hud-stats{margin-top:4px}
+.chip{padding:2px 10px;font-size:13.5px}
+.mode-btn{padding:3px 10px;font-size:13px}
+#timebar{margin-top:6px;height:8px}
+#panels{margin-top:7px;gap:10px}
+.panel-card{padding:5px 8px 7px}
+.panel-card figcaption{font-size:14.5px;padding:0 4px 5px}
+#versus{width:40px;height:40px;font-size:22px}
+#checklist{
+  margin-top:7px;background:linear-gradient(180deg,var(--paper2),var(--paper));
+  border:2px solid #d9c294;border-radius:14px;box-shadow:var(--shadow);
+  padding:5px 14px 7px;
+}
+#checklist-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+#checklist-head b{font-variant:small-caps;letter-spacing:1px;color:var(--teal)}
+#checklist-sub{font-style:italic;color:#7a6748;font-size:12.5px}
+#checklist-count{margin-left:auto;font-weight:bold;color:var(--plum);font-size:13px}
+#checklist-items{
+  margin:4px 0 0;padding:0;list-style:none;display:grid;
+  grid-template-columns:repeat(5,1fr);gap:2px 14px;
+}
+#checklist-items li{
+  font-size:12px;line-height:1.35;color:#8a7a5c;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;
+}
+#checklist-items li .box{color:var(--gold2);font-weight:bold}
+#checklist-items li .type{
+  font-variant:small-caps;letter-spacing:.6px;color:var(--teal);
+  border:1px solid #bcd3d0;border-radius:99px;padding:0 5px;font-size:10.5px;
+}
+#checklist-items li.found{color:var(--ink)}
+#checklist-items li.found .box{color:var(--green)}
+#controls{margin-top:7px}
+#controls button{padding:5px 12px;font-size:14px}
+#message{font-size:14.5px}
+#help{margin-top:5px;font-size:12px;gap:12px}
+
+/* Fit pass: controls and help must sit inside the 1280x800 frame. */
+#app{max-width:1030px}
+.brand h1{font-size:21px}
+.brand-mark{width:34px;height:34px;font-size:19px}
+#chapters{max-width:760px;gap:4px}
+.chapter-btn{padding:2px 7px;font-size:11.5px}
+#hud{padding:4px 14px 6px}
+#counter{font-size:18px}
+#checklist-items{grid-template-columns:repeat(8,1fr);gap:2px 10px}
+#checklist-items li{font-size:11px}
+#checklist{padding:4px 14px 6px}
+.panel-card figcaption{font-size:13.5px;padding:0 4px 4px}

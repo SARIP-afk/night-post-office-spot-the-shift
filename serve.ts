@@ -31,4 +31,4 @@ const server = createServer(async (req, res) => {
 });
 
 const port = Number(process.env.PORT ?? 8080);
-server.listen(port, () => console.log(`The Night Post Office atlas (10 chapters, 104 shifts) at http://localhost:${port}/`));
+server.listen(port, () => console.log(`The Night Post Office deep atlas (18 chapters, 224 named shifts) at http://localhost:${port}/`));

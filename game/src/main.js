@@ -1,6 +1,7 @@
-// The Night Post Office — game state, modes, input, timer, hints, magnifier,
-// atlas progress and overlays. Painting lives in paint.js; this file only
-// decides what a click means.
+// The Night Post Office, deep-atlas edition — game state, five modes (Cozy,
+// Classic, Blitz, Marathon, Daily), input, timer, tiered hints, magnifier,
+// the named-shift ledger, atlas progress and overlays. Painting lives in
+// paint.js; this file only decides what a click means.
 
 import { SCENES, PICTURE_W, PICTURE_H, totalDiffs, atlasProgress } from './scenes.js';
 import { paintScene } from './paint.js';
@@ -22,6 +23,8 @@ const els = {
   cardPrimary: $('card-primary'), cardSecondary: $('card-secondary'),
   cardTertiary: $('card-tertiary'), pauseVeil: $('pause-veil'),
   leftCard: $('left-card'), rightCard: $('right-card'),
+  checklistItems: $('checklist-items'), checklistCount: $('checklist-count'),
+  dailyBtn: $('daily-btn'),
 };
 const panels = [
   { side: 'left', canvas: $('left'), overlay: $('left-overlay'), alt: false, card: els.leftCard },
@@ -32,8 +35,10 @@ for (const panel of panels) {
   panel.octx = panel.overlay.getContext('2d');
 }
 
-// Three ways to hunt the same atlas. Cozy is for slow evenings, Blitz for
-// people who sort parcels at a sprint; Classic is the house rules.
+// Five ways to hunt the same atlas. Cozy is for slow evenings, Blitz for
+// people who sort parcels at a sprint, Classic is the house rules, Marathon
+// runs all eighteen chapters back to back on one running score, and Daily
+// (the fifth button) deals today's seeded chapter under Classic rules.
 const MODES = {
   cozy: {
     label: 'Cozy', timeMult: 2, hints: 6, missPenalty: 0, hintCost: 0, scoreMult: 1,
@@ -47,8 +52,12 @@ const MODES = {
     label: 'Blitz', timeMult: 0.5, hints: 1, missPenalty: 10, hintCost: 80, scoreMult: 2,
     blurb: 'Blitz mode: half the time, double score, misses cost 10 seconds.',
   },
+  marathon: {
+    label: 'Marathon', timeMult: 1, hints: 2, missPenalty: 5, hintCost: 40, scoreMult: 1,
+    blurb: 'Marathon mode: all 18 chapters back to back, one running score, two hints a chapter.',
+  },
 };
-const MODE_ORDER = ['cozy', 'classic', 'blitz'];
+const MODE_ORDER = ['cozy', 'classic', 'blitz', 'marathon'];
 
 const state = {
   sceneIndex: 0,
@@ -69,6 +78,9 @@ const state = {
   lens: false,
   reticle: { panel: 0, x: PICTURE_W / 2, y: PICTURE_H / 2, visible: false },
   hintPulse: null,
+  hintTarget: -1,
+  hintStage: 0,
+  dailyChapter: -1,
   missMarks: [],
   foundPulse: null,
   particles: [],
@@ -101,7 +113,8 @@ function buildChapters() {
     const stars = state.starsByScene[i] || 0;
     btn.className = 'chapter-btn' + (i === state.sceneIndex ? ' active' : '')
       + (stars > 0 ? ' done' : '');
-    btn.innerHTML = `${i + 1}. ${sc.short}`
+    const best = Math.min(sc.diffs.length, state.bestFoundByScene[i] || 0);
+    btn.innerHTML = `${i + 1}. ${sc.short} <span class="prog">${best}/${sc.diffs.length}</span>`
       + (stars > 0 ? ` <span class="stars">${'★'.repeat(stars)}</span>` : '');
     btn.title = `${sc.chapter} · ${sc.name} · ${sc.difficulty} · ${sc.diffs.length} differences`;
     btn.addEventListener('click', () => { playClick(); startScene(i, true); });
@@ -198,7 +211,8 @@ function drawOverlays(now) {
     if (state.hintPulse && now - state.hintPulse.at < 2600) {
       const d = scene().diffs[state.hintPulse.index];
       const t = (now - state.hintPulse.at) / 2600;
-      const r = 58 + Math.sin(t * Math.PI * 5) * 9;
+      const base = state.hintStage >= 3 ? 34 : state.hintStage === 2 ? 50 : 72;
+      const r = base + Math.sin(t * Math.PI * 5) * 8;
       ctx.beginPath();
       ctx.arc(d.x, d.y, r, 0, Math.PI * 2);
       ctx.strokeStyle = `rgba(142,202,230,${0.95 * (1 - t)})`;
@@ -321,6 +335,22 @@ function showCard({ title, body, stars = '', primary, secondary = null, tertiary
   els.cardTertiary.onclick = onTertiary ? () => { els.overlay.hidden = true; onTertiary(); } : null;
 }
 
+// The shift ledger: every difference in this chapter by name and type.
+// Unfound shifts show only their type, so the ledger is a fair checklist;
+// found ones are ticked off with their full name.
+function renderChecklist() {
+  const sc = scene();
+  els.checklistItems.innerHTML = sc.diffs.map((d, i) => {
+    const found = state.found.has(i) || state.revealed;
+    const text = found ? d.label : 'still hiding…';
+    return `<li class="${state.found.has(i) ? 'found' : ''}" title="${d.label}">`
+      + `<span class="box">${state.found.has(i) ? '☑' : '☐'}</span> `
+      + `<span class="type">${d.type}</span> ${text}</li>`;
+  }).join('');
+  els.checklistCount.textContent = `${state.found.size}/${sc.diffs.length} ticked off`
+    + ` · atlas ${atlasProgress(state.bestFoundByScene)}/${totalDiffs()}`;
+}
+
 function recordBestFound() {
   const i = state.sceneIndex;
   state.bestFoundByScene[i] = Math.max(state.bestFoundByScene[i] || 0, state.found.size);
@@ -342,12 +372,15 @@ function startScene(index, announce) {
   state.paused = false;
   state.finished = false;
   state.hintPulse = null;
+  state.hintTarget = -1;
+  state.hintStage = 0;
   state.missMarks = [];
   state.foundPulse = null;
   state.particles = [];
   lastTickSecond = -1;
   buildChapters();
   paintPanels();
+  renderChecklist();
   updateHud();
   drawOverlays(performance.now());
   if (announce) say(scene().intro);
@@ -356,10 +389,10 @@ function startScene(index, announce) {
 function rankTitle() {
   const cleared = Object.keys(state.starsByScene).length;
   const perfect = Object.values(state.starsByScene).filter((s) => s === 3).length;
-  if (cleared === SCENES.length && perfect >= 7) return 'Postmaster of the Night';
+  if (cleared === SCENES.length && perfect >= 12) return 'Postmaster of the Night';
   if (cleared === SCENES.length) return 'Keeper of the Atlas';
-  if (cleared >= 7) return 'Senior Night Clerk';
-  if (cleared >= 4) return 'Night Clerk';
+  if (cleared >= 12) return 'Senior Night Clerk';
+  if (cleared >= 6) return 'Night Clerk';
   return 'Apprentice Sorter';
 }
 
@@ -372,14 +405,30 @@ function completeScene() {
   const perfectBonus = perfect ? 300 * mode().scoreMult : 0;
   state.score += timeBonus + perfectBonus;
   state.totalScore += state.score;
+  if (state.dailyChapter === state.sceneIndex) {
+    try {
+      const key = `night-post-daily-${state.sceneIndex}`;
+      const prev = Number(localStorage.getItem(key) || 0);
+      if (state.score > prev) localStorage.setItem(key, String(state.score));
+    } catch { /* storage unavailable */ }
+  }
   playComplete(perfect);
   const accuracy = state.clicks === 0 ? 100 : Math.round(((state.clicks - state.misses) / state.clicks) * 100);
   const starCount = perfect && state.hints === mode().hints ? 3 : accuracy >= 75 ? 2 : 1;
   state.starsByScene[state.sceneIndex] = Math.max(state.starsByScene[state.sceneIndex] || 0, starCount);
   buildChapters();
+  renderChecklist();
   updateHud();
   const stars = '★'.repeat(starCount) + '☆'.repeat(3 - starCount);
   const last = state.sceneIndex === SCENES.length - 1;
+  if (state.mode === 'marathon' && !last) {
+    // Marathon: no card between chapters, the running score carries on.
+    const next = state.sceneIndex + 1;
+    startScene(next, false);
+    say(`Chapter cleared ${stars} — marathon score ${state.totalScore}. `
+      + `${SCENES[next].chapter}: ${SCENES[next].name}. ${SCENES[next].intro}`);
+    return;
+  }
   const cleared = Object.keys(state.starsByScene).length;
   const allDone = cleared === SCENES.length;
   showCard({
@@ -450,6 +499,8 @@ function markAt(panel, x, y) {
     playFind(state.streak);
     const remain = diffs.length - state.found.size;
     say(`Found it — ${diffs[best].label}. +${gained} points${remain ? `, ${remain} to go.` : '.'}`);
+    if (state.hintTarget === best) { state.hintTarget = -1; state.hintStage = 0; }
+    renderChecklist();
     updateHud();
     drawOverlays(performance.now());
     if (remain === 0) completeScene();
@@ -472,18 +523,60 @@ function markAt(panel, x, y) {
   }
 }
 
+// Tiered hints: the first hint rings a wide area, the second narrows the
+// ring on the same shift and names its type, the third names the shift
+// itself. Each tier spends one hint.
 function useHint() {
   if (!state.playing || state.paused || state.hints <= 0) return;
   const unfound = scene().diffs.map((_, i) => i).filter((i) => !state.found.has(i));
   if (unfound.length === 0) return;
-  const pick = unfound[Math.floor(Math.random() * unfound.length)];
+  if (state.hintTarget < 0 || state.found.has(state.hintTarget) || state.hintStage >= 3) {
+    state.hintTarget = unfound[Math.floor(Math.random() * unfound.length)];
+    state.hintStage = 0;
+  }
+  state.hintStage += 1;
   state.hints -= 1;
   state.score = Math.max(0, state.score - mode().hintCost);
-  state.hintPulse = { index: pick, at: performance.now() };
+  state.hintPulse = { index: state.hintTarget, at: performance.now() };
   playHint();
-  say(mode().hintCost > 0
-    ? `The blue ring circles one hiding shift. It costs ${mode().hintCost} points — make it count.`
-    : 'The blue ring circles one hiding shift. Cozy hints are free.');
+  const diff = scene().diffs[state.hintTarget];
+  const cost = mode().hintCost > 0 ? ` (−${mode().hintCost} points)` : '';
+  if (state.hintStage === 1) {
+    say(`Hint 1 of 3: the blue ring circles one hiding shift${cost}. Hint again to narrow it.`);
+  } else if (state.hintStage === 2) {
+    say(`Hint 2 of 3: tighter ring — this shift is a ${diff.type} difference${cost}.`);
+  } else {
+    say(`Hint 3 of 3: it is ${diff.label}${cost}. Click it to tick it off.`);
+  }
+  updateHud();
+}
+
+// Daily Shift: one seeded chapter per calendar day, same for every player
+// who opens the game that day, under Classic rules. The day's best score is
+// kept in localStorage when the browser allows it.
+function dailyChapterIndex(date) {
+  const key = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+  let hash = 2166136261;
+  for (const ch of key) {
+    hash ^= ch.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return Math.abs(hash) % SCENES.length;
+}
+
+function startDaily() {
+  const index = dailyChapterIndex(new Date());
+  state.dailyChapter = index;
+  state.mode = 'classic';
+  playClick();
+  startScene(index, false);
+  let best = '';
+  try {
+    const saved = localStorage.getItem(`night-post-daily-${index}`);
+    if (saved) best = ` Your best on this chapter: ${saved}.`;
+  } catch { /* storage unavailable; the hunt still runs */ }
+  say(`Daily Shift — today's seeded chapter is ${SCENES[index].chapter}: `
+    + `${SCENES[index].name}, ${SCENES[index].diffs.length} named shifts, Classic rules.${best}`);
   updateHud();
 }
 
@@ -559,9 +652,10 @@ els.soundBtn.addEventListener('click', () => {
   els.soundBtn.textContent = on ? '🔊 Sound' : '🔇 Muted';
   if (on) playClick();
 });
-document.querySelectorAll('.mode-btn').forEach((btn) => {
+document.querySelectorAll('.mode-btn[data-mode]').forEach((btn) => {
   btn.addEventListener('click', () => setMode(btn.dataset.mode, true));
 });
+els.dailyBtn.addEventListener('click', startDaily);
 
 document.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
@@ -603,10 +697,10 @@ document.addEventListener('keydown', (event) => {
 // shows the whole game at a glance. Normal play never uses them.
 function applyShotPreset(n) {
   const presets = [
-    { scene: 0, found: [1, 3, 4, 5], time: 96, score: 475, streak: 4, hints: 2, hintIndex: 0, mode: 'classic', cleared: [] },
-    { scene: 4, found: [0, 1, 3, 6, 8], time: 88, score: 650, streak: 5, hints: 2, hintIndex: 9, mode: 'classic', cleared: [0, 1, 2, 3] },
-    { scene: 7, found: [0, 2, 4, 6, 8, 10], time: 54, score: 1450, streak: 6, hints: 1, hintIndex: 5, mode: 'blitz', cleared: [0, 1, 2, 3, 4, 5, 6] },
-    { scene: 9, found: [0, 1, 3, 5, 8, 10], time: 112, score: 825, streak: 6, hints: 4, hintIndex: 6, mode: 'cozy', cleared: [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+    { scene: 17, found: [0, 2, 4, 6, 8, 11], time: 118, score: 940, streak: 6, hints: 1, hintIndex: 12, mode: 'marathon', cleared: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+    { scene: 10, found: [0, 1, 3, 6, 8], time: 104, score: 650, streak: 5, hints: 2, hintIndex: 13, mode: 'classic', cleared: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
+    { scene: 13, found: [0, 1, 3, 5, 7, 9, 11], time: 47, score: 1680, streak: 7, hints: 0, hintIndex: 13, mode: 'blitz', cleared: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+    { scene: 14, found: [0, 2, 4, 7, 9, 12], time: 231, score: 825, streak: 6, hints: 4, hintIndex: 5, mode: 'cozy', cleared: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] },
   ];
   const preset = presets[Math.min(presets.length - 1, Math.max(0, n - 1))];
   state.mode = preset.mode;
@@ -625,7 +719,10 @@ function applyShotPreset(n) {
   state.clicks = preset.found.length + 1;
   state.misses = 1;
   state.hintPulse = { index: preset.hintIndex, at: performance.now() - 500 };
+  state.hintTarget = preset.hintIndex;
+  state.hintStage = 2;
   buildChapters();
+  renderChecklist();
   say(`Found it — ${scene().diffs[preset.found[preset.found.length - 1]].label}. `
     + `${scene().diffs.length - state.found.size} still hiding.`);
   updateHud();
@@ -642,10 +739,11 @@ if (shot >= 1 && shot <= 4) {
   updateHud();
   showCard({
     title: 'The Night Post Office',
-    body: 'Ten chapters, one hundred and four shifts. In each chapter the right-hand picture '
-      + 'remembers the left one slightly wrong — click every difference on either picture '
-      + 'before the last post leaves, from the Sorting Room to the Starlight Library. '
-      + 'Pick Cozy, Classic or Blitz above, build streaks, and fill the atlas. '
+    body: 'Eighteen chapters, 224 named shifts of eleven types. In each chapter the '
+      + 'right-hand picture remembers the left one slightly wrong — click every difference '
+      + 'on either picture before the last post leaves, from the Sorting Room through the '
+      + 'deep atlas to the Grand Sorting Hall. The shift ledger ticks each one off by name. '
+      + 'Pick Cozy, Classic, Blitz or Marathon above, or take today\'s Daily Shift. '
       + 'Chapter 1: The Sorting Room.',
     primary: 'Start the hunt',
     onPrimary: () => startScene(0, true),

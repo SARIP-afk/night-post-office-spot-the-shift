@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Night Post Office — Spot the Shift: Ten Chapters, 104 Shifts</title>
+<title>The Night Post Office — Spot the Shift: 18 Chapters, 224 Named Shifts, 11 Types, 5 Modes</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -14,7 +14,7 @@
       <div class="brand-mark" aria-hidden="true">✉</div>
       <div>
         <h1>The Night Post Office</h1>
-        <p>Spot the Shift · ten chapters · 104 shifts to find</p>
+        <p>Spot the Shift · 18 chapters · 224 named shifts · 11 types · 5 modes</p>
       </div>
     </div>
     <nav id="chapters" aria-label="Chapters"></nav>
@@ -31,11 +31,13 @@
       <span class="chip">Score <b id="score">0</b></span>
       <span class="chip" id="streak-chip">Streak <b id="streak">×0</b></span>
       <span class="chip">Accuracy <b id="accuracy">—</b></span>
-      <span class="chip atlas-chip">Atlas <b id="atlas">0/104</b></span>
+      <span class="chip atlas-chip">Atlas <b id="atlas">0/224</b></span>
       <span class="mode-group" role="group" aria-label="Mode">
         <button class="mode-btn" data-mode="cozy" type="button">☕ Cozy</button>
         <button class="mode-btn active" data-mode="classic" type="button">✉ Classic</button>
         <button class="mode-btn" data-mode="blitz" type="button">⚡ Blitz ×2</button>
+        <button class="mode-btn" data-mode="marathon" type="button">🏃 Marathon</button>
+        <button class="mode-btn" id="daily-btn" type="button">📅 Daily</button>
       </span>
     </div>
     <div id="timebar"><div id="timefill"></div></div>
@@ -61,6 +63,15 @@
     <div id="pause-veil" hidden><span>⏸ Paused — the pictures wait, politely.</span></div>
   </section>
 
+  <section id="checklist" aria-label="Named shifts in this chapter">
+    <div id="checklist-head">
+      <b>Shift ledger</b>
+      <span id="checklist-sub">every difference has a name and a type — found ones are ticked off</span>
+      <span id="checklist-count"></span>
+    </div>
+    <ol id="checklist-items"></ol>
+  </section>
+
   <section id="controls">
     <button id="hint-btn" type="button">💡 Hint <span id="hints-left">(3)</span> <kbd>H</kbd></button>
     <button id="lens-btn" type="button" aria-pressed="false">🔎 Magnifier <kbd>M</kbd></button>
@@ -72,13 +83,10 @@
 
   <footer id="help">
     <span><b>Mouse</b> click to mark</span>
-    <span><b>Arrows</b> move the reticle</span>
-    <span><b>Enter</b> mark at reticle</span>
+    <span><b>Arrows</b> + <b>Enter</b> reticle</span>
     <span><b>[ ]</b> switch picture</span>
-    <span><b>H</b> hint</span>
-    <span><b>M</b> magnifier</span>
     <span><b>D</b> change mode</span>
-    <span>Cozy: double time, 6 hints, gentle misses · Blitz: half time, double score.</span>
+    <span>Cozy: double time, 6 hints · Blitz: half time, double score · Marathon: all 18 chapters, one running score · Daily: today's seeded chapter.</span>
   </footer>
 
   <div id="overlay-card" hidden>
